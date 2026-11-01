@@ -1,93 +1,88 @@
-# nginx proxy address - http://172.17.0.1:3002
+# nginx proxy address - http://172.17.0.1:64176
 
 name: forgejo
 x-logging: &default-logging
-  driver: json-file
   options:
-    max-size: "5m"
-    max-file: "1"
+    max-size: '5m'
+    max-file: '1'
+  driver: json-file
 
 services:
-  forgejo:
-    image: codeberg.org/forgejo/forgejo:latest
-    pull_policy: always
+  app:
+    image: codeberg.org/forgejo/forgejo:16
     container_name: forgejo-app
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
+    hostname: ${BASE_HOST_NAME:-$HOSTNAME}
     restart: always
+    pull_policy: always
     logging: *default-logging
-    networks:
-      - forgejo
-      - proxy
-      - cloudflare
-    ports:
-      - "172.17.0.1:3002:3000"
-      - "172.17.0.1:2222:22"
     environment:
       TZ: ${TZ:-America/New_York}
+      FORGEJO__DEFAULT__APP_NAME: ${APP_ORG_NAME:-Forgejo}
+      FORGEJO__server__DOMAIN: ${BASE_HOST_NAME:-$HOSTNAME}
+      FORGEJO__server__ROOT_URL: http://${BASE_HOST_NAME:-$HOSTNAME}:64176
+      FORGEJO__server__HTTP_PORT: 3000
+      FORGEJO__server__SSH_DOMAIN: ${BASE_HOST_NAME:-$HOSTNAME}
+      FORGEJO__server__SSH_PORT: 2222
+      FORGEJO__server__SSH_LISTEN_PORT: 22
       FORGEJO__database__DB_TYPE: postgres
       FORGEJO__database__HOST: forgejo-db:5432
       FORGEJO__database__NAME: ${DB_CREATE_DATABASE_NAME:-forgejo}
       FORGEJO__database__USER: ${DB_USER_NAME:-forgejo}
-      FORGEJO__database__PASSWD: ${DB_USER_PASS:-changeme_db_password}
-      FORGEJO__server__DOMAIN: ${BASE_HOST_NAME:-localhost}
-      FORGEJO__server__ROOT_URL: http://${BASE_HOST_NAME:-localhost}:3002/
-      FORGEJO__server__SSH_DOMAIN: ${BASE_HOST_NAME:-localhost}
-      FORGEJO__server__SSH_PORT: "2222"
-      FORGEJO__security__SECRET_KEY: ${APP_SECRET_KEY:-changeme_secret_key_min_32_chars}
+      FORGEJO__database__PASSWD: ${DB_USER_PASS:-replace-with-a-random-password}
+      FORGEJO__security__SECRET_KEY: ${APP_SECRET_KEY:-replace-with-a-random-password}
+      FORGEJO__security__INTERNAL_TOKEN: ${APP_INTERNAL_TOKEN:-replace-with-a-random-password}
+      FORGEJO__mailer__ENABLED: "true"
+      FORGEJO__mailer__PROTOCOL: smtp+starttls
+      FORGEJO__mailer__SMTP_ADDR: ${EMAIL_SERVER_HOST:-172.17.0.1}
+      FORGEJO__mailer__SMTP_PORT: ${EMAIL_SERVER_PORT:-587}
+      FORGEJO__mailer__USER: ${EMAIL_SERVER_LOGIN_NAME:-}
+      FORGEJO__mailer__PASSWD: ${EMAIL_SERVER_LOGIN_PASS:-}
+      FORGEJO__mailer__FROM: ${EMAIL_SERVER_MAIL_FROM:-noreply@example.com}
       CONTAINER_NAME: forgejo-app
       HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+    ports:
+      - '172.17.0.1:64176:3000'
     volumes:
-      - ./volumes/data/forgejo:/data
+      - './volumes/data/forgejo:/data'
+      - '/etc/timezone:/etc/timezone:ro'
+      - '/etc/localtime:/etc/localtime:ro'
     depends_on:
-      - forgejo-db
+      forgejo-db:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      test: ['CMD', 'curl', '-f', 'http://localhost:3000']
       interval: 30s
       timeout: 10s
       retries: 3
-    labels:
-      - 'traefik.enable=true'
-      - 'cloudflare.enable=true'
-      - 'traefik.docker.network=proxy'
-      - 'cloudflare.service=http://forgejo-app:3000'
-      - 'cloudflare.hostname=forgejo.${CLOUDFLARE_ZONE_NAME:-}'
-      - 'traefik.http.routers.forgejo-app.entrypoints=http'
-      - 'traefik.http.routers.forgejo-app-secure.tls=true'
-      - 'traefik.http.routers.forgejo-app.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
-      - 'traefik.http.middlewares.forgejo-app-https-redirect.redirectscheme.scheme=https'
-      - 'traefik.http.routers.forgejo-app.middlewares=forgejo-app-https-redirect'
-      - 'traefik.http.routers.forgejo-app-secure.entrypoints=https'
-      - 'traefik.http.routers.forgejo-app-secure.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
-      - 'traefik.http.routers.forgejo-app-secure.tls.certresolver=cloudflare'
-      - 'traefik.http.routers.forgejo-app-secure.service=forgejo-app'
-      - 'traefik.http.services.forgejo-app.loadbalancer.server.port=3000'
+    networks:
+      - forgejo
 
   forgejo-db:
     image: postgres:latest
-    pull_policy: always
     container_name: forgejo-db
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
+    hostname: forgejo-db
     restart: always
+    pull_policy: always
     logging: *default-logging
-    networks:
-      - forgejo
     environment:
       TZ: ${TZ:-America/New_York}
       POSTGRES_DB: ${DB_CREATE_DATABASE_NAME:-forgejo}
       POSTGRES_USER: ${DB_USER_NAME:-forgejo}
-      POSTGRES_PASSWORD: ${DB_USER_PASS:-changeme_db_password}
+      POSTGRES_PASSWORD: ${DB_USER_PASS:-replace-with-a-random-password}
       CONTAINER_NAME: forgejo-db
     volumes:
-      - ./volumes/data/db/postgres/forgejo:/var/lib/postgresql/data
+      - './volumes/db/postgres/forgejo:/var/lib/postgresql/data:z'
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - forgejo
 
 networks:
   forgejo:
     name: forgejo
     external: false
-  proxy:
-    external: true
-  cloudflare:
-    external: true

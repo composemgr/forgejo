@@ -1,19 +1,18 @@
 ## 👋 Welcome to forgejo 🚀
 
-Self-hosted Git service with web interface (Gitea fork)
+A fork of Gitea that respects user freedoms
 
 ## 📋 Description
 
-Self-hosted Git service with web interface (Gitea fork)
+A fork of Gitea that respects user freedoms
 
 ## 🚀 Services
 
-- **forgejo**: codeberg.org/forgejo/forgejo:latest
+- **app**: codeberg.org/forgejo/forgejo:16
 
 ### Infrastructure Components
 
 - **forgejo-db**: Postgres database
-
 
 ## 📦 Installation
 
@@ -26,7 +25,8 @@ curl -q -LSsf "https://raw.githubusercontent.com/composemgr/forgejo/main/docker-
 ```bash
 git clone "https://github.com/composemgr/forgejo" ~/.local/srv/docker/forgejo
 cd ~/.local/srv/docker/forgejo
-docker compose up -d
+cp default.env .env
+docker compose --env-file .env up -d
 ```
 
 ### Option 3: Using composemgr
@@ -40,25 +40,70 @@ composemgr install forgejo
 
 ```shell
 TZ=America/New_York
-DB_USER_NAME=forgejo
+BASE_HOST_NAME=forgejo.example.com
+APP_SECRET_KEY=replace-with-a-random-password
+APP_INTERNAL_TOKEN=replace-with-a-random-password
+DB_USER_PASS=replace-with-a-random-password
 ```
 
 See `docker-compose.yaml` for complete list of configurable options.
 
+### Environment Files
+
+`default.env.sample` holds the full set of variables and is copied to `.env`
+before starting the stack:
+
+```bash
+cp default.env .env
+docker compose --env-file .env up -d
+```
+
+`app.env.sample` holds the app-specific overrides and is copied to `app.env`:
+
+```bash
+cp app.env.sample app.env
+```
+
+`composemgr up` applies `app.env` and `default.env` automatically. Raw
+`docker compose` commands need `--env-file .env` to pick up the same values.
+
+### Reverse Proxy
+
+Three standalone compose files ship in this repo:
+
+| File | Use |
+|------|-----|
+| `docker-compose.yaml` | Default, published on `172.17.0.1:64176` |
+| `docker-compose.traefik.yaml` | Behind an existing external `traefik` network |
+| `docker-compose.tunnel.yaml` | Behind an existing external `cloudflare` tunnel network |
+
+```bash
+docker compose -f docker-compose.traefik.yaml --env-file .env up -d
+```
+
+The proxy variants publish no ports at all.
+
+Git over SSH listens on port 22 of the container and is not published to the
+host in any variant. It is reachable over the compose project network only, so
+clone over HTTPS unless you publish `2222:22` yourself in your own copy.
+
 ## 🌐 Access
 
-- **Web Interface**: http://172.17.0.1:3002
+- **Web Interface**: http://172.17.0.1:64176
+- **SSH**: not published to the host, reachable on the `forgejo` network only
 
 ## 📂 Volumes
 
-- `./volumes/data/forgejo` - Data storage
-- `./volumes/config/forgejo` - Data storage
-- `./volumes/data/db/postgres/forgejo` - Data storage
+- `./volumes/data/forgejo` - Git repositories and application data
+- `./volumes/db/postgres/forgejo` - Database data
 
 ## 🔐 Security
 
 - Change all default passwords before deploying to production
-- Use strong secrets for all authentication tokens
+- Set `APP_SECRET_KEY` and `APP_INTERNAL_TOKEN` to strong random values
+- SSH is not published to the host; add a `'2222:22'` mapping in your own copy
+  if you need git over SSH from outside the compose network
+- Forgejo sends transactional emails; configure a real SMTP relay
 - Configure HTTPS using a reverse proxy (nginx, traefik, caddy)
 - Regularly update Docker images for security patches
 - Backup your data regularly
@@ -66,26 +111,26 @@ See `docker-compose.yaml` for complete list of configurable options.
 ## 🔍 Logging
 
 ```shell
-docker compose logs -f forgejo
+docker compose --env-file .env logs -f app
 ```
 
 ## 🛠️ Management
 
 ```bash
 # Start services
-docker compose up -d
+docker compose --env-file .env up -d
 
 # Stop services
-docker compose down
+docker compose --env-file .env down
 
 # Update to latest images
-docker compose pull && docker compose up -d
+docker compose --env-file .env pull && docker compose --env-file .env up -d
 
 # View logs
-docker compose logs -f
+docker compose --env-file .env logs -f
 
 # Restart services
-docker compose restart
+docker compose --env-file .env restart
 ```
 
 ## 📋 Requirements
