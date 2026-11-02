@@ -43,6 +43,7 @@ services:
       HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
     ports:
       - '172.17.0.1:64176:3000'
+      - '2223:22'
     volumes:
       - './volumes/data/forgejo:/data'
       - '/etc/timezone:/etc/timezone:ro'

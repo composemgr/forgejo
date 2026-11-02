@@ -92,6 +92,8 @@ clone over HTTPS unless you publish `2222:22` yourself in your own copy.
 - **Web Interface**: http://172.17.0.1:64176
 - **SSH**: not published to the host, reachable on the `forgejo` network only
 
+Non-HTTP protocol ports are published identically in all three compose variants, because they cannot be proxied over HTTP: `2223` (Git SSH, container `22`).
+
 ## 📂 Volumes
 
 - `./volumes/data/forgejo` - Git repositories and application data
